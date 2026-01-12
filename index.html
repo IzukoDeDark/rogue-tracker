@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Rogue Tracker Ultimate Edition</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #020617; color: #e2e8f0; font-family: 'Segoe UI', sans-serif; overflow-x: hidden; }
+        .glass { background: rgba(30, 41, 59, 0.7); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.1); }
+        .record-card { border-left: 2px solid #ef4444; background: linear-gradient(90deg, rgba(239, 68, 68, 0.1) 0%, transparent 100%); }
+        .btn-roulette { background: linear-gradient(45deg, #f59e0b, #ef4444); text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+    </style>
+</head>
+<body class="p-4 pb-10">
+    <div class="max-w-md mx-auto">
+        <header class="mb-6 text-center">
+            <h1 class="text-2xl font-black italic tracking-widest text-red-500 uppercase">Rogue Ultimate</h1>
+            <p id="quote" class="text-[10px] text-slate-500 mt-1 uppercase tracking-widest italic">"Удача — это миф, есть только скилл"</p>
+        </header>
+
+        <div class="glass p-5 rounded-3xl mb-6 text-center border-2 border-amber-500/30">
+            <h3 class="text-xs font-bold uppercase text-amber-500 mb-3">Рулетка Судьбы</h3>
+            <div id="rouletteResult" class="text-lg font-black mb-3 text-white h-8">Нажми, чтобы выбрать игру</div>
+            <button onclick="spinRoulette()" class="btn-roulette w-full p-3 rounded-xl font-bold uppercase text-sm shadow-lg active:scale-95 transition">
+                🎲 КРУТИТЬ СУДЬБУ
+            </button>
+        </div>
+
+        <div class="mb-6">
+            <h3 class="text-xs uppercase font-bold mb-3 px-2 text-slate-500">Лучшее время (Speedrun)</h3>
+            <div id="recordsList" class="grid grid-cols-1 gap-2">
+                </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-4 mb-6">
+            <div class="glass p-3 rounded-2xl">
+                <h3 class="text-[10px] uppercase font-bold text-center mb-2 text-slate-400">Винрейт</h3>
+                <canvas id="winChart"></canvas>
+            </div>
+            <div class="glass p-3 rounded-2xl">
+                <h3 class="text-[10px] uppercase font-bold text-center mb-2 text-slate-400">Популярность</h3>
+                <canvas id="gameChart"></canvas>
+            </div>
+        </div>
+
+        <div class="glass p-5 rounded-3xl space-y-3 mb-8 border-t-2 border-red-900 shadow-2xl">
+            <select id="game" class="w-full bg-slate-800 p-3 rounded-xl outline-none border border-slate-600 focus:border-red-500 text-white">
+                <option value="Isaac">The Binding of Isaac</option>
+                <option value="Dead Cells">Dead Cells</option>
+                <option value="Gungeon">Enter the Gungeon</option>
+                <option value="Hades">Hades</option>
+                <option value="Megabonk">Megabonk</option>
+            </select>
+            
+            <div class="grid grid-cols-2 gap-2">
+                <input id="char" type="text" placeholder="Персонаж" class="bg-slate-800 p-3 rounded-xl outline-none border border-slate-600">
+                <input id="time" type="text" placeholder="Время (ММ:СС)" class="bg-slate-800 p-3 rounded-xl outline-none border border-slate-600">
+            </div>
+            
+            <input id="item" type="text" placeholder="Главный артефакт" class="w-full bg-slate-800 p-3 rounded-xl outline-none border border-slate-600">
+            
+            <div class="flex gap-2 pt-2">
+                <button onclick="addRun('Win')" class="flex-1 bg-emerald-600 p-4 rounded-2xl font-black text-white active:scale-95 transition">WIN</button>
+                <button onclick="addRun('Loss')" class="flex-1 bg-rose-600 p-4 rounded-2xl font-black text-white active:scale-95 transition">DEAD</button>
+            </div>
+        </div>
+
+        <h3 class="text-xs uppercase font-bold mb-3 px-2 text-slate-500">История забегов</h3>
+        <div id="history" class="space-y-3 mb-10"></div>
+
+        <button onclick="clearData()" class="w-full text-[10px] text-slate-700 hover:text-red-500 transition py-4">
+            СБРОСИТЬ ВСЕ ДАННЫЕ
+        </button>
+    </div>
+
+    <script>
+        let runs = JSON.parse(localStorage.getItem('rogue_v3_data')) || [];
+        const games = ["The Binding of Isaac", "Dead Cells", "Enter the Gungeon", "Hades", "Megabonk"];
+        let winChart, gameChart;
+
+        function addRun(res) {
+            const run = {
+                game: document.getElementById('game').value,
+                char: document.getElementById('char').value || "Default",
+                time: document.getElementById('time').value || "99:99",
+                item: document.getElementById('item').value || "-",
+                result: res,
+                timestamp: new Date().getTime()
+            };
+            runs.push(run);
+            localStorage.setItem('rogue_v3_data', JSON.stringify(runs));
+            updateUI();
+            
+            document.getElementById('char').value = '';
+            document.getElementById('time').value = '';
+            document.getElementById('item').value = '';
+        }
+
+        function spinRoulette() {
+            const resultDiv = document.getElementById('rouletteResult');
+            resultDiv.classList.add('animate-pulse');
+            let count = 0;
+            const interval = setInterval(() => {
+                const randomGame = games[Math.floor(Math.random() * games.length)];
+                resultDiv.innerText = randomGame;
+                count++;
+                if (count > 10) {
+                    clearInterval(interval);
+                    const finalGame = games[Math.floor(Math.random() * games.length)];
+                    const runsCount = Math.floor(Math.random() * 5) + 1;
+                    resultDiv.innerHTML = `<span class="text-amber-400">${finalGame}</span>: <span class="text-white">${runsCount} зап.</span>`;
+                    resultDiv.classList.remove('animate-pulse');
+                }
+            }, 50);
+        }
+
+        function updateUI() {
+            // Обновление рекордов
+            const recordsList = document.getElementById('recordsList');
+            const bestTimes = {};
+
+            runs.filter(r => r.result === 'Win' && r.time !== "99:99").forEach(r => {
+                if (!bestTimes[r.game] || r.time < bestTimes[r.game]) {
+                    bestTimes[r.game] = r.time;
+                }
+            });
+
+            recordsList.innerHTML = Object.entries(bestTimes).map(([game, time]) => `
+                <div class="glass p-3 rounded-xl record-card flex justify-between items-center">
+                    <span class="text-xs font-bold uppercase">${game}</span>
+                    <span class="text-amber-400 font-black tracking-widest">${time}</span>
+                </div>
+            `).join('') || '<div class="text-xs text-slate-600 px-2 italic text-center">Побед с указанием времени пока нет...</div>';
+
+            // История
+            const historyDiv = document.getElementById('history');
+            historyDiv.innerHTML = runs.slice().reverse().map(r => `
+                <div class="glass p-4 rounded-2xl flex justify-between items-center">
+                    <div>
+                        <div class="text-[9px] text-slate-500 font-bold uppercase">${new Date(r.timestamp).toLocaleDateString()} • ${r.time}</div>
+                        <div class="font-black">${r.game}</div>
+                        <div class="text-xs text-slate-400 italic">${r.char} • <span class="text-red-400">${r.item}</span></div>
+                    </div>
+                    <div class="text-xl font-black">${r.result === 'Win' ? '🏆' : '💀'}</div>
+                </div>
+            `).join('');
+
+            updateCharts();
+        }
+
+        function updateCharts() {
+            const wins = runs.filter(r => r.result === 'Win').length;
+            const losses = runs.filter(r => r.result === 'Loss').length;
+            const gameCounts = {};
+            runs.forEach(r => gameCounts[r.game] = (gameCounts[r.game] || 0) + 1);
+            
+            if (winChart) winChart.destroy();
+            if (gameChart) gameChart.destroy();
+
+            const ctxWin = document.getElementById('winChart').getContext('2d');
+            winChart = new Chart(ctxWin, {
+                type: 'doughnut',
+                data: { datasets: [{ data: [wins, losses], backgroundColor: ['#10B981', '#EF4444'], borderWidth: 0 }] },
+                options: { cutout: '75%', plugins: { legend: { display: false } } }
+            });
+
+            const ctxGame = document.getElementById('gameChart').getContext('2d');
+            gameChart = new Chart(ctxGame, {
+                type: 'pie',
+                data: {
+                    labels: Object.keys(gameCounts),
+                    datasets: [{ data: Object.values(gameCounts), backgroundColor: ['#3B82F6', '#8B5CF6', '#F59E0B', '#EF4444', '#10B981'], borderWidth: 0 }]
+                },
+                options: { plugins: { legend: { display: false } } }
+            });
+        }
+
+        function clearData() { if(confirm("Удалить всё?")) { runs = []; localStorage.removeItem('rogue_v3_data'); updateUI(); } }
+
+        updateUI();
+    </script>
+</body>
+</html>
